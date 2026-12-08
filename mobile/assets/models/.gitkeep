@@ -1,0 +1,2 @@
+# Placeholder so Flutter asset bundling succeeds before mirage.cact is downloaded.
+# Run scripts/fetch_mirage_model.ps1 to download mirage.cact (22 MB) locally.
