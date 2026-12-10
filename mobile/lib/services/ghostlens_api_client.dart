@@ -98,8 +98,9 @@ class GhostLensApiClient {
     required List<String> r2FaceCropKeys,
   }) async {
     final sanitizedMirage = MiragePayload.fromRawJson(item.mirageJson).toJson();
-    final exif = item.exifJson != null
-        ? jsonDecode(MirageJsonSanitizer.sanitize(item.exifJson))
+    final exifJson = item.exifJson;
+    final exif = exifJson != null
+        ? jsonDecode(MirageJsonSanitizer.sanitize(exifJson))
         : null;
 
     final body = <String, dynamic>{
