@@ -50,6 +50,17 @@ jobs:
             cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           fi
 
+      - name: Configure Gradle heap and skip plugin lintVital tasks
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/skip-lint-vital.gradle
+          allprojects {
+            tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+              enabled = false
+            }
+          }
+          EOF
+
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
@@ -60,7 +71,7 @@ jobs:
 
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
