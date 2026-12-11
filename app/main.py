@@ -4,14 +4,19 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.evidence import router as evidence_router
+from app.api.faces import router as faces_router
 from app.api.uploads import router as uploads_router
 from app.db import dispose_engine
+from app.services.face_worker import InsightFaceEmbedder
 from app.utils.sanitizer import sanitize_mirage_json_str
+
+logger = logging.getLogger(__name__)
 
 
 class MirageSanitizerMiddleware:
@@ -62,8 +67,14 @@ class MirageSanitizerMiddleware:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Persistent container lifecycle hook (DB pool & future ML model init)."""
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Persistent container lifecycle hook (DB pool & InsightFace CPU singleton)."""
+    embedder = InsightFaceEmbedder()
+    try:
+        embedder.load()
+    except Exception as exc:
+        logger.warning("InsightFace model not preloaded at startup: %s", exc)
+    application.state.face_embedder = embedder
     yield
     await dispose_engine()
 
@@ -78,6 +89,7 @@ def create_app() -> FastAPI:
     application.add_middleware(MirageSanitizerMiddleware)
     application.include_router(uploads_router)
     application.include_router(evidence_router)
+    application.include_router(faces_router)
 
     @application.get("/health")
     async def health() -> dict[str, str]:

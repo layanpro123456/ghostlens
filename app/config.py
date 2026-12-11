@@ -25,5 +25,10 @@ class Settings(BaseSettings):
     cactus_telemetry: str = "0"
     do_not_track: str = "1"
 
+    # Face Recognition (CPU-only InsightFace)
+    insightface_model_name: str = "buffalo_sc"
+    insightface_det_size: int = 320
+    face_search_max_distance: float = 0.45
+
 
 settings = Settings()

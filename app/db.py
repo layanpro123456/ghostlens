@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
@@ -136,3 +137,118 @@ async def get_evidence_repository() -> AsyncIterator[EvidenceRepository]:
     factory = get_session_factory()
     async with factory() as session:
         yield PostgresEvidenceRepository(session)
+
+
+def _format_pgvector(vec: list[float]) -> str:
+    """Serialize a float list into pgvector text literal '[v1,v2,...]'."""
+    return "[" + ",".join(f"{float(v):.8f}" for v in vec) + "]"
+
+
+class PostgresFaceRepository:
+    """PostgreSQL + pgvector implementation of FaceRepositoryProtocol."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def insert_face_embedding(
+        self,
+        *,
+        evidence_id: UUID | None,
+        source_type: str,
+        r2_crop_key: str | None,
+        embedding: list[float],
+        source_url: str | None = None,
+        bbox_norm: list[int] | None = None,
+    ) -> UUID:
+        stmt = text(
+            """
+            INSERT INTO face_embeddings (
+                evidence_id,
+                source_type,
+                source_url,
+                r2_crop_key,
+                bbox_norm,
+                embedding
+            )
+            VALUES (
+                :evidence_id,
+                :source_type,
+                :source_url,
+                :r2_crop_key,
+                :bbox_norm,
+                CAST(:embedding AS vector)
+            )
+            RETURNING id
+            """
+        )
+        result = await self._session.execute(
+            stmt,
+            {
+                "evidence_id": evidence_id,
+                "source_type": source_type,
+                "source_url": source_url,
+                "r2_crop_key": r2_crop_key,
+                "bbox_norm": bbox_norm,
+                "embedding": _format_pgvector(embedding),
+            },
+        )
+        face_id = result.scalar_one()
+        await self._session.commit()
+        return face_id
+
+    async def get_face_embedding(self, face_id: UUID) -> list[float] | None:
+        stmt = text(
+            """
+            SELECT embedding::text AS embedding_text
+            FROM face_embeddings
+            WHERE id = :face_id
+            """
+        )
+        result = await self._session.execute(stmt, {"face_id": face_id})
+        raw = result.scalar_one_or_none()
+        if raw is None:
+            return None
+        stripped = raw.strip("[]")
+        if not stripped:
+            return None
+        return [float(x) for x in stripped.split(",")]
+
+    async def search_similar_faces(
+        self,
+        *,
+        query_embedding: list[float],
+        max_distance: float,
+        top_k: int,
+    ) -> list[dict[str, Any]]:
+        stmt = text(
+            """
+            SELECT
+                id AS face_id,
+                evidence_id,
+                source_type,
+                source_url,
+                r2_crop_key,
+                (embedding <=> CAST(:query_vec AS vector)) AS distance,
+                (1.0 - (embedding <=> CAST(:query_vec AS vector))) AS similarity
+            FROM face_embeddings
+            WHERE (embedding <=> CAST(:query_vec AS vector)) < :max_distance
+            ORDER BY embedding <=> CAST(:query_vec AS vector) ASC
+            LIMIT :top_k
+            """
+        )
+        result = await self._session.execute(
+            stmt,
+            {
+                "query_vec": _format_pgvector(query_embedding),
+                "max_distance": max_distance,
+                "top_k": top_k,
+            },
+        )
+        return [dict(row) for row in result.mappings().all()]
+
+
+async def get_face_repository() -> AsyncIterator[PostgresFaceRepository]:
+    """FastAPI dependency yielding a request-scoped PostgresFaceRepository."""
+    factory = get_session_factory()
+    async with factory() as session:
+        yield PostgresFaceRepository(session)

@@ -19,11 +19,11 @@
 - [x] Connect mobile sync worker to `/api/v1/uploads/presign` and `/api/v1/evidence`.
 
 ## Phase 3: Face Recognition Worker
-- [ ] Add `insightface` and `onnxruntime` (CPU) to backend `requirements.txt`.
-- [ ] Load InsightFace model once during FastAPI `lifespan` startup (avoid per-request loading).
-- [ ] Implement background worker to fetch R2 face crops, compute 512-D embeddings, and insert into `face_embeddings`.
-- [ ] Implement `POST /api/v1/faces/search` using `pgvector` `<=>` cosine distance operator.
-- [ ] Benchmark CPU inference time per face crop and log metrics.
+- [x] Add `insightface` and `onnxruntime` (CPU) to backend `requirements.txt`.
+- [x] Load InsightFace model once during FastAPI `lifespan` startup (avoid per-request loading).
+- [x] Implement background worker to fetch R2 face crops, compute 512-D embeddings, and insert into `face_embeddings`.
+- [x] Implement `POST /api/v1/faces/search` using `pgvector` `<=>` cosine distance operator.
+- [x] Benchmark CPU inference time per face crop and log metrics.
 
 ## Phase 4: Geo & Metadata-First Social Funnel
 - [ ] Implement `app/services/geo_enricher.py` querying Nominatim/Overpass API with response caching.

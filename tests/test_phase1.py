@@ -11,7 +11,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from app.api.uploads import get_s3_client
-from app.db import get_evidence_repository
+from app.db import get_evidence_repository, get_face_repository
 from app.main import app
 from app.schemas.mirage import EvidenceCreateRequest, EvidenceResponse, MiragePayload
 from app.utils.sanitizer import loads_mirage_json, sanitize_mirage_json_str
@@ -54,11 +54,23 @@ class InMemoryEvidenceRepo:
         return created
 
 
+class NoopFaceRepo:
+    async def insert_face_embedding(self, **_kwargs):
+        return uuid4()
+
+    async def get_face_embedding(self, _face_id):
+        return None
+
+    async def search_similar_faces(self, **_kwargs):
+        return []
+
+
 @pytest.fixture()
 def client() -> TestClient:
     repo = InMemoryEvidenceRepo()
     app.dependency_overrides[get_s3_client] = lambda: FakeS3Client()
     app.dependency_overrides[get_evidence_repository] = lambda: repo
+    app.dependency_overrides[get_face_repository] = lambda: NoopFaceRepo()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
