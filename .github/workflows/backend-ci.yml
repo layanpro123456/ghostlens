@@ -46,7 +46,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run pytest
-        run: pytest -v
+        run: python -m pytest -v
 
       - name: Validate Docker Compose config
         run: docker compose config -q
